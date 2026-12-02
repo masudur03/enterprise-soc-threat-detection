@@ -79,4 +79,4 @@ The [Detection Validation and Tuning Summary](validation/README.md) documents th
 
 ## Outcome
 
-The project demonstrates the ability to translate endpoint telemetry into documented SPL detection searches, correlate multiple behavioral signals, configure scheduled alerts and assess validation evidence without overstating detection effectiveness. It is a controlled SOC monitoring lab, not a production detection effectiveness benchmark or a full incident response investigation.
+The project demonstrates the ability to translate endpoint telemetry into documented SPL detection searches, correlate multiple behavioral signals, configure scheduled alerts, and validate detection logic through controlled adversary emulation
