@@ -1,5 +1,7 @@
 # Adversary Emulation with MITRE CALDERA
 
+[Enterprise Infrastructure](../enterprise-infrastructure/README.md) · [Operation Debrief (PDF)](caldera-operation-debrief.pdf) · [ATT&CK Coverage Matrix](../threat-detection/mitre-attack/attack-coverage-matrix.svg)
+
 ## Overview
 
 I deployed MITRE CALDERA in a segmented enterprise home lab to generate controlled adversary activity on a domain-joined Windows workstation. The objective was to establish known test activity for developing and validating Splunk detections, rather than to demonstrate an uncontrolled compromise or conduct a full incident response investigation.
@@ -32,13 +34,21 @@ CALDERA was deployed and its management interface was verified. The agent subseq
 
 ![CALDERA agent connectivity validation](../screenshots/04-adversary-emulation/35-caldera-agent-validation.png)
 
-*Evidence: agent registration, host identity, communication protocol and privilege level.*
+*Figure 1 — WS01 registered as an alive, trusted Windows agent in the red group, operating at user-level privileges over HTTP.*
+
+This established a controlled post-compromise starting point for the exercise. It also allowed endpoint events to be evaluated against a known user and host context.
 
 [CALDERA deployment evidence](../screenshots/04-adversary-emulation/34-caldera-deployment-validation.png)
 
 ## Adversary Profile and Technique Scope
 
-The Ransack profile provided a set of ATT&CK-mapped behaviors. The operation debrief records 11 distinct techniques or sub-techniques; this is the executed technique scope, not the total number of abilities available in the profile.
+I selected the Ransack adversary profile to exercise a range of discovery and collection behaviors, along with archive creation and simulated data transfer. The profile contains 18 ordered ability entries, including platform-specific alternatives. The completed operation debrief records 11 distinct techniques or sub-techniques; the profile configuration alone does not establish that every listed ability ran.
+
+![Ransack adversary profile](../screenshots/04-adversary-emulation/36-adversary-profile.png)
+
+*Figure 2 — Ransack profile showing its configured abilities, tactics and techniques.*
+
+### ATT&CK technique mapping
 
 | ATT&CK ID | Behavior | Defensive monitoring focus |
 | --- | --- | --- |
@@ -56,7 +66,6 @@ The Ransack profile provided a set of ATT&CK-mapped behaviors. The operation deb
 
 The table describes emulated behavior and defensive monitoring objectives, not a claim that every behavior was independently detected. The CALDERA report groups archive creation under exfiltration-related activity; it is a preparatory collection behavior in ATT&CK.
 
-[Adversary profile evidence](../screenshots/04-adversary-emulation/36-adversary-profile.png)
 
 ## Operation Results
 
@@ -72,11 +81,19 @@ The operation finished with the following results, calculated from the execution
 
 ![Completed CALDERA operation results](../screenshots/04-adversary-emulation/37-operation-result.png)
 
-*Evidence: completed operation with both successful and failed execution entries.*
+*Figure 3 — Finished operation on WS01 showing successful, failed and cleanup entries.*
 
 The operation reported successful discovery, staging, archive creation and an HTTP upload to the lab CALDERA server. The report supports successful execution of the upload action, but does not independently establish the contents, size, or integrity of the received archive. Three file-staging entries and one antivirus discovery entry failed. The debrief suggests that the failed staging entries involved incorrectly interpreted file-path facts; the precise root cause was not independently verified. Cleanup entries were reported as successful.
 
 An execution success rate of 80% (including cleanup) is not a detection success rate. A failed action may still produce useful telemetry, and successful command execution does not guarantee that the intended information was obtained.
+
+## Operation Debrief
+
+[**View the original CALDERA Operations Debrief (PDF)**](caldera-operation-debrief.pdf)
+
+The ten-page report, exported on November 30, 2026, provides the primary execution evidence for this exercise. Pages 1–3 document operation metadata, agent identity, activity graphs and technique mappings. Pages 4–5 record the individual execution results, while pages 6–10 contain discovered and imported facts.
+
+The report is a CALDERA-generated execution record, not an independently authored incident investigation or a measure of SIEM detection effectiveness. Imported facts should not be interpreted as observed indicators of compromise.
 
 ## Integration with Security Monitoring
 
@@ -97,7 +114,7 @@ See [SIEM Infrastructure](../enterprise-infrastructure/siem-infrastructure.md) f
 - The operation started with an existing agent; no initial access or lateral movement coverage is claimed.
 - CALDERA execution status, collected facts, and SIEM detection outcomes are separate forms of evidence.
 - The report includes failures and repeated execution entries; these are retained rather than excluded to inflate results.
-- The full raw operation debrief is retained separately for review; it is not required for the public portfolio and may contain unnecessary operational details.
+- The linked original debrief includes raw commands, internal lab identifiers and discovered or imported facts. Review it for sensitive information before public release.
 
 ## Outcome
 
