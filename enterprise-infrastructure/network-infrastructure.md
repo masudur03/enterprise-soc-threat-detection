@@ -8,7 +8,9 @@ The firewall serves as the routing and policy enforcement boundary between the t
 
 ## Network Architecture
 
-![Enterprise SOC network architecture](network-architecture.svg)
+<p align="center">
+  <img src="network-architecture.svg" width="600" alt="Enterprise SOC network architecture">
+</p>
 
 | Network | VMware network | Subnet | pfSense interface | Gateway |
 | --- | --- | --- | --- | --- |
