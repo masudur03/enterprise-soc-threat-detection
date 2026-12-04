@@ -49,6 +49,19 @@ flowchart LR
     D --> E[Findings and<br/>reporting]
 ```
 
+### Adversary Emulation
+
+I deployed MITRE CALDERA within the external lab network and configured controlled agent communication with a domain-joined Windows workstation. Two adversary profiles were used to support detection development and end-to-end SOC validation.
+
+| Adversary Profile | Objective |
+| --- | --- |
+| Ransack | Generate adversary behavior for individual detection development, testing and refinement. |
+| Thief | Execute a multi-stage attack involving reconnaissance, data collection, staging and exfiltration to validate automated alerting and incident investigation. |
+
+Both operations were mapped to MITRE ATT&CK techniques, providing a structured approach to evaluating endpoint visibility and detection capabilities.
+
+[Adversary Emulation Documentation](adversary-emulation/README.md) · [Ransack Debrief](adversary-emulation/ransack/caldera-operation-debrief-ransack.pdf) · [Thief Debrief](adversary-emulation/thief/caldera-operation-debrief-thief.pdf)
+
 ### Threat Detection and Alerting
 
 I developed 11 behavior-specific SPL searches using Sysmon process creation events and PowerShell script block logging. These searches are saved as reports for analyst review. Three scheduled correlation alerts identify clusters of related activity on the same endpoint.
