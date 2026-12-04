@@ -6,7 +6,7 @@ I developed a Windows-focused detection system in Splunk Enterprise using teleme
 
 | Individual detections | Scheduled correlation alerts | ATT&CK mappings | Automated alerts validated |
 | ---: | ---: | ---: | ---: |
-| 11 | 3 | 11 | 1 of 3 |
+| 11 | 3 | 11 | 3 of 3 |
 
 ## Detection Architecture
 
@@ -48,18 +48,26 @@ The three correlation searches aggregate matching events by endpoint and fixed t
 | Alert | Correlation requirement | Historical validation | Automated triggering |
 | --- | --- | --- | --- |
 | [COR-001 — Suspicious Reconnaissance](correlation-alerts/COR-001.md) | At least 3 discovery technique labels within a 10-minute bucket | Validated | Confirmed |
-| [COR-002 — Potential Data Collection and Staging](correlation-alerts/COR-002.md) | 3 collection technique labels within a 30-minute bucket | Validated | Not validated |
-| [COR-003 — Potential Data Exfiltration](correlation-alerts/COR-003.md) | 2 archive/upload technique labels within a 10-minute bucket | Validated | Not validated |
+| [COR-002 — Potential Data Collection and Staging](correlation-alerts/COR-002.md) | 3 collection technique labels within a 30-minute bucket | Validated | Confirmed |
+| [COR-003 — Potential Data Exfiltration](correlation-alerts/COR-003.md) | 2 archive/upload technique labels within a 10-minute bucket | Validated | Confirmed |
 
 ### Automated Alert Validation
 
-During repeat CALDERA emulation, COR-001 triggered automatically on December 2, 2026. The corresponding search returned eight matching events across seven distinct technique labels on WS01, exceeding the threshold of three.
+COR-001 first triggered automatically during repeat Ransack emulation on December 2, 2026. Its search returned eight matching events across seven distinct technique labels on WS01.
 
-![COR-001 automated alert results](../screenshots/07-live-alert-validation/COR-001-live-alert-results.png)
+During the Thief operation on December 3, all three scheduled correlation alerts triggered successfully, without changes to their logic or thresholds.
 
-*Figure 1 — Correlated results associated with the scheduled reconnaissance alert.*
+| Alert | Trigger time (UTC) |
+| --- | --- |
+| COR-001 | 09:22 |
+| COR-002 | 09:32 |
+| COR-003 | 09:32 |
 
-See [COR-001 automated alert validation](correlation-alerts/COR-001.md#automated-alert-validation) for the Triggered Alerts evidence and supporting results.
+![Live correlation alert validation](../screenshots/08-incident-investigation/INC-001-03-multiple-correlation-alerts.png)
+
+*Figure 1 — Scheduled alert generation during INC-001.*
+
+The [incident investigation](../incident-investigation/README.md) correlated the alerts with endpoint and network evidence and confirmed data exfiltration through packet analysis and archive recovery.
 
 ## MITRE ATT&CK Coverage
 
@@ -73,7 +81,7 @@ The matrix maps 11 technique and subtechnique identifiers across Discovery, Coll
 
 All 11 individual detection searches returned relevant test telemetry. I subsequently reviewed the searches for unnecessary environment-specific restrictions and consistent analyst output fields, removing a hardcoded hostname in DET-001, adding technique metadata in DET-003 and restoring host visibility in DET-004. The revised searches were retested.
 
-During repeat emulation, a failed staging-directory creation prevented subsequent staging, archive and upload behaviors from executing. I investigated the underlying telemetry and operation debrief before deciding to retain the correlation thresholds. Automated triggering for COR-002 and COR-003 remains unverified.
+During repeat emulation, a failed staging-directory creation prevented subsequent staging, archive and upload behaviors from executing. I investigated the underlying telemetry and operation debrief before deciding to retain the correlation thresholds. The subsequent Thief operation generated the required activity and all three scheduled alerts triggered successfully.
 
 The [Detection Validation and Tuning Summary](validation/README.md) documents the methodology, refinements, troubleshooting findings and remaining limitations, including fixed time buckets, incomplete technique coverage and the need for corroborating evidence.
 

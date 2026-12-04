@@ -1,137 +1,176 @@
 # Adversary Emulation with MITRE CALDERA
 
-[Enterprise Infrastructure](../enterprise-infrastructure/README.md) · [Operation Debrief (PDF)](caldera-operation-debrief.pdf) · [ATT&CK Coverage Matrix](../threat-detection/mitre-attack/attack-coverage-matrix.svg)
+[Enterprise Infrastructure](../enterprise-infrastructure/README.md) · [Threat Detection](../threat-detection/README.md) · [Incident Investigation](../incident-investigation/README.md)
 
 ## Overview
 
-I deployed MITRE CALDERA in a segmented enterprise home lab to generate controlled adversary activity on a domain-joined Windows workstation. The objective was to establish known test activity for developing and validating Splunk detections, rather than to demonstrate an uncontrolled compromise or conduct a full incident response investigation.
+I integrated MITRE CALDERA into a segmented enterprise SOC environment to generate realistic endpoint and network activity for detection development, alert validation, and incident investigation.
 
-The exercise focused on discovery, collection, archive creation, and simulated exfiltration within the lab.
+The exercise was conducted under an assumed-compromise model using an intentionally deployed agent on a Finance department workstation. All activity remained within the designated lab environment, and the targeted documents contained synthetic data.
 
-## Environment
+Two operations supported different stages of the project:
+
+| Operation | Date (UTC) | Objective |
+|---|---|---|
+| Ransack | November 30, 2026 | Develop and validate individual detections and establish behavioral correlation coverage. |
+| Thief | December 3, 2026 | Validate the complete SOC workflow, from scheduled alert generation to incident investigation and forensic recovery. |
+
+## 1. Emulation Environment
 
 | Component | Configuration |
-| --- | --- |
-| Emulation platform | MITRE CALDERA 5.3.0 |
+|---|---|
+| Platform | MITRE CALDERA 5.3.0 |
 | Emulation server | ATTACK01 (`10.10.30.50`) |
-| Target | WS01 (`10.10.10.20`) |
-| Domain user | `CORP\emily.carter` |
+| Target endpoint | WS01 (`10.10.10.20`) |
+| Target operating system | Windows 11 Enterprise |
+| Domain account | `CORP\emily.carter` |
 | Agent privilege | User |
-| Agent communication | HTTP, TCP 8888 |
-| Adversary profile | Ransack |
-| Operation | `INC001- Runsack` |
+| Communication | HTTP over TCP 8888 |
 | Planner | Atomic |
 | Objective | Default |
-| Operation date | November 30, 2026 (UTC) |
+| SIEM | Splunk Enterprise |
 
-ATTACK01 was hosted in the external lab network (`10.10.30.0/24`), separate from the corporate and SOC networks.
+ATTACK01 was hosted in the external lab segment, separate from the corporate and SOC networks. This allowed adversary-generated activity to traverse the enterprise firewall and be correlated with endpoint telemetry.
 
-See [Enterprise Infrastructure](../enterprise-infrastructure/README.md) for the network architecture and baseline segmentation controls.
+![CALDERA deployment validation](../screenshots/04-adversary-emulation/34-caldera-deployment-validation.png)
 
-## Deployment and Agent Validation
+*CALDERA management interface following deployment.*
 
-### Controlled Firewall Communication
+### Controlled network communication
 
-The baseline pfSense policy blocked unauthorized traffic between lab network segments. For the exercise, I temporarily permitted communication between the finance workstation and the CALDERA server rather than opening unrestricted access between the corporate and external networks.
+The baseline pfSense policy restricted communication between network segments. I configured a designated exception for WS01 to communicate with ATTACK01 over TCP 8888 during the exercise, rather than permitting unrestricted access between the corporate and external lab networks.
 
-| Communication parameter | Exercise configuration |
-| --- | --- |
-| Source | WS01 (`10.10.10.20`) |
-| Destination | ATTACK01 (`10.10.30.50`) |
-| Transport | TCP |
-| Destination port | 8888 |
-| Purpose | Controlled agent communication during the exercise |
+The exception was an exercise prerequisite. Its purpose was to generate observable C2 and file-transfer traffic for the SOC investigation.
 
-The registered agent and completed operation demonstrate that the required communication path was available. The retained evidence does not independently verify the precise firewall rule ordering, logging setting, or subsequent removal of the temporary exception.
+See the [network infrastructure documentation](../enterprise-infrastructure/network-infrastructure.md) for the underlying segmentation and firewall design.
 
-### Agent Deployment and Validation
+### Agent deployment and validation
 
-After verifying the [CALDERA management interface](../screenshots/04-adversary-emulation/34-caldera-deployment-validation.png), I intentionally predeployed a Windows agent on WS01 in the context of the domain employee account. This established an assumed-compromise scenario without requiring an initial-access exploit.
+I intentionally deployed the CALDERA Windows agent on WS01 under the Finance employee account and verified its registration, connectivity and user-level execution context in the management interface.
 
-I verified that the agent appeared in the CALDERA management interface as alive and trusted, assigned to the `red` group, communicating over HTTP and running with user-level privileges. This provided a known endpoint and account context against which to evaluate the security telemetry generated by the exercise.
+![CALDERA agent validation](../screenshots/04-adversary-emulation/35-caldera-agent-validation.png)
 
-![CALDERA agent connectivity validation](../screenshots/04-adversary-emulation/35-caldera-agent-validation.png)
+*Registered Windows agent operating under standard user privileges.*
 
-*Figure 1 — Successful agent registration on WS01 under standard user privileges.*
+## 2. Ransack — Detection Development
 
-## Adversary Profile and Technique Scope
-
-I selected the Ransack adversary profile to exercise a range of discovery and collection behaviors, along with archive creation and simulated data transfer. The profile contains 18 ordered ability entries, including platform-specific alternatives. The completed operation debrief records 11 distinct techniques or sub-techniques; the profile configuration alone does not establish that every listed ability ran.
+The initial Ransack operation provided the reference activity used to develop individual SPL detections and establish behavioral correlation across discovery, collection, staging and exfiltration-related events.
 
 ![Ransack adversary profile](../screenshots/04-adversary-emulation/36-adversary-profile.png)
 
-*Figure 2 — Ransack profile showing its configured abilities, tactics and techniques.*
+*Configured Ransack adversary profile and associated abilities.*
 
-### ATT&CK technique mapping
-
-| ATT&CK ID | Behavior | Defensive monitoring focus |
-| --- | --- | --- |
-| T1005 | Data from Local System | File-search activity |
-| T1074.001 | Local Data Staging | Staging-related process and file activity |
-| T1033 | System Owner/User Discovery | User discovery activity |
-| T1087.001 | Local Account Discovery | Account enumeration |
-| T1057 | Process Discovery | Process enumeration |
-| T1135 | Network Share Discovery | Share enumeration |
-| T1018 | Remote System Discovery | Discovery of remote systems and domain infrastructure |
-| T1518.001 | Security Software Discovery | Security software enumeration attempts |
-| T1069.001 | Local Groups Discovery | Group and permission discovery |
-| T1560.001 | Archive via Utility | Archive creation activity |
-| T1041 | Exfiltration Over C2 Channel | Potential outbound transfer activity |
-
-The table describes emulated behavior and defensive monitoring objectives, not a claim that every behavior was independently detected. The CALDERA report groups archive creation under exfiltration-related activity; ATT&CK classifies T1560.001 under Collection.
-
-
-## Operation Results
-
-The operation finished with the following results, calculated from the execution tables in the CALDERA Operations Debrief (pages 4–5).
-
-| Metric | Result |
-| --- | ---: |
+| Operation attribute | Value |
+|---|---|
+| Operation name | `INC001- Runsack` |
+| Date | November 30, 2026 |
 | Recorded execution entries | 20 |
-| Successful entries | 16 |
+| Successful entries | 16, including two cleanup entries |
 | Failed entries | 4 |
-| Successful cleanup entries (included above) | 2 |
-| Distinct ATT&CK techniques/sub-techniques recorded | 11 |
+| Distinct mapped techniques | 11 |
 
-![Completed CALDERA operation results](../screenshots/04-adversary-emulation/37-operation-result.png)
+![Ransack operation results](../screenshots/04-adversary-emulation/37-operation-result.png)
 
-*Figure 3 — Finished operation on WS01 showing successful, failed and cleanup entries.*
+*Completed Ransack operation and recorded execution results.*
 
-The operation reported successful discovery, staging, archive creation and an HTTP upload to the lab CALDERA server. The report supports successful execution of the upload action, but does not independently establish the contents, size, or integrity of the received archive. Three file-staging entries and one antivirus discovery entry failed. The debrief suggests that the failed staging entries involved incorrectly interpreted file-path facts; the precise root cause was not independently verified. Cleanup entries were reported as successful.
+The operation generated telemetry for user and account discovery, process and network share enumeration, remote system discovery, permission group discovery, file collection, archive creation and attempted data transfer. Three file-staging entries and one antivirus discovery entry failed. These results informed the subsequent exercise design, with a stronger focus on completing the collection and exfiltration chain.
 
-An execution success rate of 80% (including cleanup) is not a detection success rate. A failed action may still produce useful telemetry, and successful command execution does not guarantee that the intended information was obtained.
+The original operation recorded a successful upload action; the transferred contents were not independently recovered during this phase.
 
-## Operation Debrief
+[View Ransack Operations Debrief (PDF)](ransack/caldera-operation-debrief-ransack.pdf)
 
-[**View the original CALDERA Operations Debrief (PDF)**](caldera-operation-debrief.pdf)
+## 3. Thief — End-to-End SOC Validation
 
-The ten-page report, exported on November 30, 2026, provides the primary execution evidence for this exercise. Pages 1–3 document operation metadata, agent identity, activity graphs and technique mappings. Pages 4–5 record the individual execution results, while pages 6–10 contain discovered and imported facts.
+The second operation was designed around a Finance workstation compromise and data exfiltration scenario. Instead of focusing primarily on isolated detection matches, the objective was to evaluate how the SOC identified, correlated and investigated a complete sequence of related adversary behaviors.
 
-The report is a CALDERA-generated execution record, not an independently authored incident investigation or a measure of SIEM detection effectiveness. Imported facts should not be interpreted as observed indicators of compromise.
+| Operation attribute | Value |
+|---|---|
+| Operation name | `INC-01-Thief` |
+| Date | December 3, 2026 |
+| State | Finished |
+| First recorded action (UTC) | 09:13:39 |
+| Operation completion (UTC) | 09:24:17 |
+| Recorded execution entries | 15 |
+| Successful entries | 14, including two cleanup entries |
+| Failed entries | 1 (antivirus discovery) |
+| Distinct mapped techniques in debrief | 10 |
+| Associated incident | INC-001 |
 
-## Integration with Security Monitoring
+### Adversary activity
 
-Windows Security, PowerShell Operational, Sysmon and firewall telemetry were centralized in Splunk before the exercise. The CALDERA operation provided a reference for comparing observed endpoint behavior against expected security events and for developing individual SPL detections and behavioral correlation alerts.
+| Stage | Observed behavior |
+|---|---|
+| Discovery | Enumeration of user, account, share, process, security software and domain infrastructure information. |
+| Collection | Identification and collection of three financial and payroll documents. |
+| Staging | Preparation of collected documents and creation of a ZIP archive. |
+| Exfiltration | HTTP transfer of the archive to the designated CALDERA server. |
+| Cleanup | Removal commands targeting the archive and staging directory. |
 
-| Telemetry source | Investigative value |
-| --- | --- |
-| Windows Security | Process execution and account context |
-| PowerShell Operational | Script block content |
-| Sysmon | Process creation, file activity and network connections |
-| pfSense | Network policy enforcement and available connection metadata |
+The operation completed its primary collection and transfer objective despite the unsuccessful antivirus discovery action. CALDERA recorded successful cleanup actions; the incident investigation independently observed the associated deletion commands but did not verify the resulting filesystem state.
 
-See [SIEM Infrastructure](../enterprise-infrastructure/siem-infrastructure.md) for validated log ingestion and field extraction. See the [ATT&CK coverage matrix](../threat-detection/mitre-attack/attack-coverage-matrix.svg) for detection coverage. Detailed detection and alert validation are documented separately in the threat-detection subproject.
+[View Thief Operations Debrief (PDF)](thief/caldera-operation-debrief-thief.pdf)
 
-## Scope and Limitations
+## 4. MITRE ATT&CK Technique Scope
 
-- Activity was confined to the designated home lab exercise and its target endpoint.
-- The assumed-compromise exercise does not establish initial access, privilege escalation, or lateral movement coverage.
-- CALDERA execution status, collected facts, and SIEM detection outcomes are separate forms of evidence.
-- The report includes failures and repeated execution entries; these are retained rather than excluded to inflate results.
-- The linked original debrief includes raw commands, internal lab identifiers and discovered or imported facts. Review it for sensitive information before public release.
+The following techniques represent the combined behavior recorded in the two operation debriefs. They connect the emulation exercises to the defensive monitoring objectives of the project.
 
-## Outcome
+| Tactic | Technique | ID | Operation |
+|---|---|---|---|
+| Discovery | System Owner/User Discovery | T1033 | Both |
+| Discovery | Local Account Discovery | T1087.001 | Both |
+| Discovery | Process Discovery | T1057 | Both |
+| Discovery | Network Share Discovery | T1135 | Both |
+| Discovery | Remote System Discovery | T1018 | Both |
+| Discovery | Security Software Discovery | T1518.001 | Both |
+| Discovery | Permission Groups Discovery: Local Groups | T1069.001 | Ransack |
+| Collection | Data from Local System | T1005 | Both |
+| Collection | Local Data Staging | T1074.001 | Both |
+| Collection | Archive via Utility | T1560.001 | Both |
+| Exfiltration | Exfiltration Over C2 Channel | T1041 | Both |
 
-The exercise established a controlled reference set of adversary behaviors for security monitoring and detection validation, connecting the enterprise infrastructure to the threat detection and behavioral correlation work.
+For implemented detection coverage, see the [ATT&CK coverage matrix](../threat-detection/mitre-attack/attack-coverage-matrix.svg). Additional behaviors identified during the investigation are mapped in the [INC-001 incident report](../incident-investigation/INC-001-Incident-Report.pdf).
 
-[Return to enterprise infrastructure](../enterprise-infrastructure/README.md)
+## 5. Security Monitoring and Live Alert Validation
+
+Before running the operations, Windows Security, Sysmon, PowerShell Operational and pfSense telemetry were centralized in Splunk. The initial exercise supported the development of 11 individual SPL detections and three behavioral correlation alerts.
+
+The Thief operation subsequently generated all three scheduled correlation alerts:
+
+| Alert | Trigger time (UTC) | Severity |
+|---|---|---|
+| [COR-001 — Suspicious Reconnaissance](../threat-detection/correlation-alerts/COR-001.md) | 09:22 | Medium |
+| [COR-002 — Potential Data Collection and Staging](../threat-detection/correlation-alerts/COR-002.md) | 09:32 | Medium |
+| [COR-003 — Potential Data Exfiltration](../threat-detection/correlation-alerts/COR-003.md) | 09:32 | Medium |
+
+![Live correlation alerts generated during Thief](../screenshots/08-incident-investigation/INC-001-03-multiple-correlation-alerts.png)
+
+*All three scheduled correlation alerts triggered during or following the December 3 operation.*
+
+The alerts provided the starting point for a structured SOC investigation. The CALDERA debrief served as a reference record, while endpoint logs, firewall events and packet captures were used to establish the actual investigative findings.
+
+## 6. Integration with Incident Investigation
+
+The Thief operation became the basis of **INC-001 — Finance Workstation Compromise and Data Exfiltration**.
+
+The investigation traced 15 PowerShell process creation events to a common agent instance, correlated the upload activity with firewall telemetry, and examined the associated network connection in Wireshark.
+
+Packet analysis confirmed successful archive transmission and an HTTP 200 OK response. A 791-byte ZIP archive was recovered from the captured HTTP request body and successfully extracted, recovering all three targeted documents.
+
+![Recovered documents](../screenshots/08-incident-investigation/INC-001-16-exfiltered-file-recovery.png)
+
+*Three documents recovered from the transmitted archive during network forensic analysis.*
+
+Enterprise-wide hash-based and network-based threat hunting identified no additional affected endpoints within the available telemetry. The incident was assessed as High severity, with containment, eradication and recovery recommendations documented in the formal report.
+
+- [Full Incident Investigation](../incident-investigation/README.md)
+- [Professional Incident Report (PDF)](../incident-investigation/INC-001-Incident-Report.pdf)
+
+## 7. Outcome
+
+Together, the two operations connected enterprise infrastructure, adversary emulation, detection development and incident investigation into a single SOC workflow. Ransack established the detection development foundation, while Thief demonstrated live alert generation, cross-source evidence correlation, network forensic recovery and incident reporting.
+
+The scope was limited to authorized activity on the designated workstation. Initial access exploitation, privilege escalation and lateral movement were outside the exercise objectives.
+
+---
+
+[Return to Main Project](../README.md)

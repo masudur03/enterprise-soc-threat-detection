@@ -1,6 +1,6 @@
 # Detection Validation and Tuning
 
-I evaluated the enterprise SOC detection system using controlled MITRE CALDERA Ransack emulation, manual PowerShell validation, and historical Splunk searches. The objective was to establish whether endpoint telemetry captured the expected behaviors, whether the SPL searches identified those behaviors, and whether scheduled correlation alerts could trigger automatically.
+I evaluated the enterprise SOC detection system using controlled MITRE CALDERA Ransack and Thief emulation, manual PowerShell validation, and historical Splunk searches. The objective was to establish whether endpoint telemetry captured the expected behaviors, whether the SPL searches identified those behaviors, and whether scheduled correlation alerts could trigger automatically.
 
 ## Validation Methodology
 
@@ -11,7 +11,7 @@ I evaluated the enterprise SOC detection system using controlled MITRE CALDERA R
 5. Verify saved alert configuration and inspect Triggered Alerts for automated execution evidence.
 6. Review detection logic, refine output fields and document limitations.
 
-The original Ransack exercise took place on November 30, 2026 (UTC). Additional manual validation and repeat emulation were performed on December 2, 2026. All testing was conducted within the authorized lab environment.
+The original Ransack exercise took place on November 30, 2026 (UTC). Additional manual validation and repeat emulation were performed on December 2, 2026. The end-to-end Thief operation was performed on December 3, 2026. All testing was conducted within the authorized lab environment.
 
 ## Telemetry Validation
 
@@ -61,12 +61,28 @@ The remaining eight detection searches were reviewed without modification. The c
 | Alert | Fixed interval | Distinct techniques required | Historical events / techniques | Automated triggering |
 | --- | --- | ---: | --- | --- |
 | [COR-001](../correlation-alerts/COR-001.md) — Suspicious Reconnaissance | 10 min | 3 | 7 / 6 | Confirmed |
-| [COR-002](../correlation-alerts/COR-002.md) — Potential Data Collection and Staging | 30 min | 3 | 5 / 3 | Not independently validated |
-| [COR-003](../correlation-alerts/COR-003.md) — Potential Data Exfiltration | 10 min | 2 | 2 / 2 | Not independently validated |
+| [COR-002](../correlation-alerts/COR-002.md) — Potential Data Collection and Staging | 30 min | 3 | 5 / 3 | Confirmed |
+| [COR-003](../correlation-alerts/COR-003.md) — Potential Data Exfiltration | 10 min | 2 | 2 / 2 | Confirmed |
 
 All three searches returned qualifying historical correlation results and were configured as scheduled Medium-severity alerts. Historical matching and saved alert configuration are separate from successful automated triggering.
 
 During repeat emulation, COR-001 appeared in Triggered Alerts on December 2 at 07:52 UTC. Its associated 07:40–07:50 search window returned eight matching events across seven distinct technique labels on WS01, exceeding the threshold of three. The alert and its supporting results are documented in [COR-001](../correlation-alerts/COR-001.md#automated-alert-validation).
+
+### End-to-End Validation — INC-001
+
+The Thief operation on December 3, 2026, confirmed automated triggering of all three scheduled correlation alerts with the original logic and thresholds.
+
+| Alert | Trigger time (UTC) | Status |
+| --- | --- | --- |
+| COR-001 | 09:22 | Confirmed |
+| COR-002 | 09:32 | Confirmed |
+| COR-003 | 09:32 | Confirmed |
+
+![All three correlation alerts triggered](../../screenshots/08-incident-investigation/INC-001-03-multiple-correlation-alerts.png)
+
+COR-001 returned six matching events and six distinct technique labels on WS01 in the 09:10–09:20 UTC window. Separate live result counts for COR-002 and COR-003 were not captured; the Triggered Alerts evidence establishes automated triggering. Endpoint and network analysis independently corroborated the associated activity, including successful archive transmission and recovery.
+
+See [INC-001 investigation](../../incident-investigation/README.md) for the complete analysis.
 
 ## Troubleshooting: Missing Collection and Exfiltration Alerts
 
@@ -76,7 +92,7 @@ I removed the aggregation and technique-count threshold in a temporary diagnosti
 
 The repeat operation debrief also showed a failed staging-directory creation action. Subsequent file staging, archive creation and exfiltration actions were not executed in that operation. Consequently, the required behavioral signals were absent from the repeat emulation, explaining why the correlation conditions were not met.
 
-I retained the original correlation thresholds rather than weakening them to manufacture a positive result. Historical results establish that both searches can return qualifying groups, but the failed exercise does not prove that their scheduled alert execution is fault-free. The underlying cause of the directory creation failure was not established.
+I retained the original correlation thresholds rather than weakening them to manufacture a positive result. Historical results establish that both searches can return qualifying groups, but the failed exercise does not prove that their scheduled alert execution is fault-free. The underlying cause of the directory creation failure was not established. The subsequent Thief operation supplied the required behavioral signals and confirmed automated triggering without weakening the correlation thresholds.
 
 ## Known Limitations
 
@@ -85,15 +101,15 @@ I retained the original correlation thresholds rather than weakening them to man
 - Script block and process creation evidence does not independently establish successful file operations, command completion or data transfer. Corresponding Sysmon archive creation telemetry was not observed for DET-010.
 - The staging heuristic can miss variable-based paths or copies outside user directories. Group Policy summary activity is only indirect evidence of local group discovery.
 - Fixed time buckets can split related events across boundaries. Host-based aggregation can also combine unrelated activity and does not establish event order or a common process lineage.
-- Automated triggering remains unverified for COR-002 and COR-003. No production-scale false-positive rate, detection recall or performance benchmark was established.
+- No production-scale false-positive rate, detection recall or performance benchmark was established.
 
 ## Future Improvements
 
-- Conduct controlled positive and negative tests for COR-002 and COR-003, verify scheduled search windows and ingestion delays, and capture actual triggered alert evidence.
+- Expand negative testing and evaluate scheduled search windows, ingestion delays and alert latency across additional scenarios.
 - Evaluate overlapping or rolling correlation windows and duplicate suppression before changing the current alert implementation.
 - Refine staging detection with destination and file-event context; expand validation to additional endpoints and legitimate administrative activity.
 - Corroborate potential exfiltration with network and file evidence rather than relying on script text alone.
 
 ## Conclusion
 
-The project demonstrates centralized enterprise telemetry, 11 behavior-specific detection searches, three historically validated correlation alerts, and confirmed automated reconnaissance alerting. The validation process distinguishes observed telemetry from inferred adversary behavior and documents the remaining gaps without overstating operational coverage.
+The project demonstrates centralized enterprise telemetry, 11 behavior-specific detection searches, three historically validated correlation alerts, and confirmed automated triggering of all three alerts during end-to-end emulation. The validation process distinguishes observed telemetry from inferred adversary behavior and documents the remaining gaps without overstating operational coverage.

@@ -1,14 +1,16 @@
-# Enterprise SOC Threat Detection & Adversary Emulation
+# Enterprise SOC — Threat Detection & Incident Investigation
 
 ## Project Overview
 
-I built a segmented virtual enterprise environment to simulate security operations, centralize security telemetry, and detect adversary behavior. Using Splunk Enterprise and MITRE CALDERA, I developed and tested behavior-specific detections against activity generated on a domain-joined Windows workstation.
+I built a segmented enterprise home lab to develop practical SOC analyst skills, from centralized security monitoring and detection development to alert triage, threat hunting and incident investigation.
 
-The project connects enterprise security infrastructure, controlled adversary emulation, and threat detection into a functional SOC monitoring workflow.
+The environment integrates Active Directory, pfSense, Splunk Enterprise and Windows endpoint telemetry. Using MITRE CALDERA, I generated controlled adversary activity to validate the detection system and investigate a finance workstation compromise from the initial security alert through confirmed data exfiltration.
 
-| Security zones | Individual SPL detections | Scheduled correlation alerts | ATT&CK technique mappings |
-| :---: | :---: | :---: | :---: |
-| 3 | 11 | 3 | 11 |
+| Security zones | SPL detections | Automated correlation alerts validated | Adversary profiles | Completed investigations |
+| :---: | :---: | :---: | :---: | :---: |
+| 3 | 11 | 3/3 | 2 | 1 |
+
+**Featured investigation:** [INC-001 — Finance Workstation Compromise and Data Exfiltration](incident-investigation/README.md) · [Professional Incident Report (PDF)](incident-investigation/INC-001-Incident-Report.pdf)
 
 ## Enterprise Architecture
 
@@ -16,59 +18,94 @@ The project connects enterprise security infrastructure, controlled adversary em
   <img src="enterprise-infrastructure/network-architecture.svg" width="750" alt="Segmented enterprise SOC network architecture">
 </p>
 
-The environment consists of three dedicated network segments: Corporate, Security Operations, and External Lab. pfSense enforces network access policies, Active Directory provides centralized identity services, and Splunk Enterprise collects security telemetry from Windows systems and the firewall.
+The environment is divided into three dedicated network segments, with pfSense enforcing access policies between them. Active Directory provides centralized identity services, while Splunk Enterprise collects endpoint and firewall telemetry for security monitoring and investigation.
 
-- **Corporate:** Windows Server domain controller and domain-joined finance workstation.
-- **Security Operations:** Ubuntu-based Splunk server and Windows analyst workstation.
-- **External Lab:** Kali Linux system hosting MITRE CALDERA for controlled adversary emulation.
+| Network | Systems and purpose |
+| --- | --- |
+| Corporate | Windows Server domain controller and domain-joined finance workstation |
+| Security Operations | Ubuntu-based Splunk server and Windows analyst workstation |
+| External Lab | Kali Linux system hosting MITRE CALDERA for authorized adversary emulation |
 
-[Explore the enterprise infrastructure](enterprise-infrastructure/README.md)
+## Project Components
 
-## Adversary Emulation
+| Subproject | Technical focus |
+| --- | --- |
+| [Enterprise Security Infrastructure & SIEM Engineering](enterprise-infrastructure/README.md) | Network segmentation, firewall policies, Active Directory, endpoint auditing, centralized log ingestion and field extraction |
+| [Adversary Emulation](adversary-emulation/README.md) | CALDERA deployment, agent validation, Ransack and Thief exercises, and documented operation results |
+| [Threat Detection & Behavioral Correlation](threat-detection/README.md) | 11 validated SPL detections, three scheduled correlation alerts, ATT&CK mapping and detection refinement |
+| [Security Incident Investigation](incident-investigation/README.md) | Alert triage, process ancestry analysis, threat hunting, network forensics, evidence preservation and incident reporting |
 
-I used the MITRE CALDERA Ransack profile to generate controlled discovery, collection, staging, archive-related and simulated data transfer activity on the finance workstation. The exercise used a predeployed agent under standard user privileges in an assumed-compromise scenario.
+## End-to-End Incident Investigation
 
-The original operation recorded 20 execution entries across 11 ATT&CK techniques and sub-techniques, including successful and failed actions. Its execution records provided a reference for comparing expected behaviors with observed security telemetry.
+The project progressed from generating known adversary behaviors for detection development to investigating a complete security incident. The initial Ransack operation supported individual detection testing, while the Thief operation exercised the full SOC workflow on December 3, 2026.
 
-[Explore adversary emulation](adversary-emulation/README.md) · [View operation debrief](adversary-emulation/caldera-operation-debrief.pdf)
+The investigation was conducted within an authorized, assumed-compromise lab scenario using synthetic financial documents. Initial access exploitation was outside the scope of the exercise.
 
-## Threat Detection & Behavioral Correlation
+### SOC Investigation Workflow
 
-I developed 11 individual SPL detection searches using Sysmon process creation events and PowerShell script block telemetry. These searches are saved as reports for analyst review. Three additional scheduled correlation alerts combine related behavioral signals on the same endpoint.
+```mermaid
+flowchart TD
+    A[Adversary emulation] --> B[Endpoint and firewall telemetry]
+    B --> C[Splunk detection and correlation]
+    C --> D[Alert triage and process analysis]
+    D --> E[Network investigation and file recovery]
+    E --> F[Threat hunting and scope assessment]
+    F --> G[Incident findings and reporting]
+```
 
-| Correlation alert | Detection logic | Severity | Validation |
-| --- | --- | --- | --- |
-| [COR-001 — Suspicious Reconnaissance](threat-detection/correlation-alerts/COR-001.md) | At least 3 distinct discovery signals in a 10-minute bucket | Medium | Historical and automated |
-| [COR-002 — Potential Data Collection and Staging](threat-detection/correlation-alerts/COR-002.md) | 3 distinct collection and staging signals in a 30-minute bucket | Medium | Historical |
-| [COR-003 — Potential Data Exfiltration](threat-detection/correlation-alerts/COR-003.md) | Archive and upload-related signals in a 10-minute bucket | Medium | Historical |
+### Detection and Alert Triage
 
-### Automated Alert Validation
+I developed 11 behavior-specific SPL searches using Sysmon process creation events and PowerShell script block logs. The searches are saved as reports for analyst review, while three scheduled correlation alerts identify clusters of related activity on the same endpoint.
 
-During a subsequent CALDERA exercise on December 2, 2026, the scheduled COR-001 alert triggered at 07:52 UTC. The associated results showed eight correlated events across seven distinct ATT&CK technique labels on WS01, exceeding the threshold of three.
+All three correlation alerts triggered automatically during the Thief operation.
 
-![Scheduled reconnaissance alert in Splunk](screenshots/07-live-alert-validation/COR-001-live-alert-validation.png)
+| Correlation alert | Behavioral focus | Trigger time (UTC) |
+| --- | --- | --- |
+| [COR-001 — Suspicious Reconnaissance](threat-detection/correlation-alerts/COR-001.md) | Multiple discovery techniques | 09:22 |
+| [COR-002 — Potential Data Collection and Staging](threat-detection/correlation-alerts/COR-002.md) | File enumeration, staging and compression | 09:32 |
+| [COR-003 — Potential Data Exfiltration](threat-detection/correlation-alerts/COR-003.md) | Archive creation and HTTP upload indicators | 09:32 |
 
-*Figure — Automated COR-001 alert recorded in Splunk Triggered Alerts.*
+![Three triggered correlation alerts in Splunk](screenshots/08-incident-investigation/INC-001-03-multiple-correlation-alerts.png)
 
-All three correlation searches returned qualifying historical results. Automated triggering was confirmed for COR-001; COR-002 and COR-003 remain pending automated validation after a subsequent emulation failed to generate the required staging and downstream activity.
+*Scheduled correlation alerts generated during INC-001. All three alerts were configured with Medium severity.*
 
-[Explore threat detection](threat-detection/README.md) · [View validation and tuning](threat-detection/validation/README.md)
+[Detection documentation](threat-detection/README.md) · [Validation and tuning](threat-detection/validation/README.md)
+
+### Featured Incident — INC-001
+
+**Finance Workstation Compromise and Data Exfiltration**
+
+Starting with the reconnaissance alert, I pivoted through Sysmon process creation records to identify the originating executable and reconstruct 15 associated PowerShell process creation events. PowerShell script block logs revealed file collection, archive creation and upload activity. Firewall logs and packet-level evidence corroborated communication with the identified C2 destination.
+
+Using Wireshark and PowerShell, I recovered a 791-byte ZIP archive from the captured HTTP request body and extracted three financial and payroll documents. I then conducted hash-based and network-based threat hunts across available telemetry to assess the scope of the compromise.
+
+| Incident finding | Result |
+| --- | --- |
+| Affected endpoint | WS01 — Finance workstation |
+| Affected account | `CORP\emily.carter` |
+| Assessed incident severity | High |
+| Associated PowerShell process creation events | 15 |
+| C2 communication | Confirmed |
+| Data exfiltration | Confirmed by captured payload and HTTP response |
+| Recovered documents | 3 |
+| Additional affected endpoints | None identified in available telemetry |
+| Investigation status | Completed |
+
+![Documents recovered from captured network traffic](screenshots/08-incident-investigation/INC-001-16-exfiltered-file-recovery.png)
+
+*Documents extracted from the archive recovered during network forensic analysis.*
+
+The investigation includes an attack timeline, indicators of compromise, evidence integrity records, MITRE ATT&CK mappings, impact assessment and recommended containment, eradication and recovery actions. Remediation was not performed as part of the investigation.
+
+[**Explore the complete incident investigation**](incident-investigation/README.md) · [**Read the professional incident report (PDF)**](incident-investigation/INC-001-Incident-Report.pdf)
 
 ## MITRE ATT&CK Coverage
 
 ![MITRE ATT&CK detection coverage matrix](threat-detection/mitre-attack/attack-coverage-matrix.svg)
 
-The detection system maps 11 techniques and sub-techniques across Discovery (7), Collection (3), and Exfiltration (1). Coverage represents specific tested behavioral patterns, with partial or indirect mappings identified separately.
+The detection system maps 11 techniques and sub-techniques across Discovery, Collection and Exfiltration. The matrix distinguishes validated behavior-specific detection patterns from partial or indirect coverage. Incident-specific technique mappings are documented separately in the investigation report.
 
-[Explore ATT&CK coverage and Navigator layer](threat-detection/mitre-attack/README.md)
-
-## Repository Navigation
-
-| Subproject | Documentation |
-| --- | --- |
-| [Enterprise Security Infrastructure & SIEM Engineering](enterprise-infrastructure/README.md) | [Network](enterprise-infrastructure/network-infrastructure.md) · [Identity](enterprise-infrastructure/identity-infrastructure.md) · [SIEM](enterprise-infrastructure/siem-infrastructure.md) |
-| [Adversary Emulation](adversary-emulation/README.md) | CALDERA deployment, agent validation, exercise results and operation debrief |
-| [Threat Detection & Behavioral Correlation](threat-detection/README.md) | [Individual detections](threat-detection/detections/) · [Correlation alerts](threat-detection/correlation-alerts/) · [ATT&CK coverage](threat-detection/mitre-attack/README.md) · [Validation and tuning](threat-detection/validation/README.md) |
+[Coverage documentation](threat-detection/mitre-attack/README.md) · [ATT&CK Navigator layer](threat-detection/mitre-attack/attack-navigator-layer.json)
 
 ## Technologies
 
@@ -76,18 +113,18 @@ The detection system maps 11 techniques and sub-techniques across Discovery (7),
 | --- | --- |
 | Virtualization and network security | VMware Workstation, pfSense |
 | Enterprise identity and endpoints | Active Directory, Windows Server 2022, Windows 11 Enterprise |
-| Security monitoring | Splunk Enterprise, Universal Forwarder, Ubuntu Server |
-| Endpoint telemetry | Microsoft Sysmon, Windows Security, PowerShell logging, Microsoft Defender |
-| Adversary emulation and threat mapping | Kali Linux, MITRE CALDERA, MITRE ATT&CK Navigator |
+| SIEM and log collection | Splunk Enterprise, Splunk Universal Forwarder, Ubuntu Server |
+| Endpoint security telemetry | Microsoft Sysmon, Windows Security logs, PowerShell Script Block Logging, Microsoft Defender |
+| Adversary emulation | MITRE CALDERA, Kali Linux |
+| Network forensics and evidence analysis | Wireshark, PowerShell |
+| Threat mapping | MITRE ATT&CK, ATT&CK Navigator |
 
-## Skills Demonstrated
+## SOC Skills Demonstrated
 
-- Enterprise network segmentation, firewall policy enforcement and centralized identity services.
-- Security telemetry ingestion, field extraction and cross-event process correlation.
-- SPL detection development, behavioral correlation and scheduled alert configuration.
-- Adversary-informed testing, ATT&CK mapping and evidence-based detection refinement.
-- Systematic troubleshooting of missing telemetry and alert conditions, with documented validation results.
+- **Security monitoring:** Centralized endpoint and network telemetry, validated log ingestion and investigated missing event coverage.
+- **Detection development:** Developed and tested SPL searches, behavioral correlation logic and scheduled alert configurations.
+- **Alert triage and investigation:** Analyzed suspicious activity, pivoted through process ancestry and correlated evidence across multiple telemetry sources.
+- **Threat hunting:** Used executable hashes and network indicators to assess the scope of compromise.
+- **Digital forensics:** Preserved and hashed evidence, analyzed HTTP traffic and recovered transmitted files through manual file carving.
+- **Incident reporting:** Documented technical findings, attack timelines, indicators of compromise, business impact and recommended response actions.
 
-## Outcome
-
-The project establishes a functional SOC monitoring environment that connects centralized security telemetry with adversary-informed detection and automated alerting. It demonstrates practical experience with the workflows that support security monitoring, alert triage and threat investigations.
